@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Restore Lab · Replay a UI race</title>
+<style>
+:root{--ink:#152d3c;--muted:#506676;--bg:#f5f6f1;--line:#dce2df;--aqua:#006554;--red:#a23221;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,main,footer{width:min(1120px,92%);margin:auto}
+header,footer,.flex,.group,.logo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid #cbd3d1}
+.logo{font-weight:760;letter-spacing:-.045em;font-size:23px}
+.logo i{display:block;border:2px solid var(--aqua);width:19px;height:19px;border-radius:4px;box-shadow:4px -4px var(--bg),6px -6px var(--aqua);margin:5px 6px 0 0}
+.tag,small,.legend,footer{font-size:13px;color:var(--muted)}
+.tag:before{content:'';display:inline-block;background:#078166;width:8px;height:8px;border-radius:50%;margin-right:7px}
+h1{font-size:clamp(30px,4vw,50px);line-height:1.12;letter-spacing:-.048em;margin:32px 0 10px}
+p{margin:0;color:var(--muted)}
+.intro{max-width:780px;margin-bottom:28px;font-size:17px}
+.split{display:grid;grid-template-columns:242px minmax(0,1fr);gap:30px;align-items:start}
+h2{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.035em}
+h3,.kicker,th{font:650 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);text-align:left}
+h3{margin:22px 0 10px}
+nav h3{margin:6px 0 12px}
+button{cursor:pointer;transition:background .12s;color:var(--ink);line-height:1.4;font-family:inherit;font-weight:600;font-size:14px;border-radius:8px;background:transparent;border:1px solid #d5dedb;padding:9px 12px}
+button:hover{background:#e6efe9;border-color:#9eaca7}
+button:focus-visible{outline:3px solid #b86c00;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+nav button{width:100%;text-align:left;border-color:transparent;display:flex;align-items:baseline;gap:11px;margin:2px 0;padding:14px 10px;line-height:1.35}
+nav button span{font:12px var(--mono);opacity:.73}
+nav p{font-size:13px;margin:19px 0 0;padding-top:14px;border-top:1px solid #cbd3d1}
+article{min-width:0;background:white;border:1px solid var(--line);border-radius:17px;padding:25px 28px;box-shadow:0 6px 20px #17382b05}
+.kicker{color:#376355;background:#e7f3ec;padding:5px 8px;letter-spacing:.05em;border-radius:5px}
+#hint{margin:6px 0 12px;font-size:15px}
+#choices{display:flex;gap:7px;flex-wrap:wrap}
+#choices button{font:13px/1.4 var(--mono);text-align:left}
+#summary{margin-top:11px;font-size:13px}
+#toggles{display:flex;gap:4px;background:var(--bg);border-radius:8px;padding:3px}
+#toggles button{padding:6px 12px;font-size:13px;border:0}
+#toggles button[aria-pressed=true]{background:var(--aqua)}
+#status{font-weight:700;color:var(--aqua);font-size:14px}
+#status.red{color:var(--red)}
+.trace{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+table{width:100%;border-collapse:collapse;margin-top:10px;table-layout:fixed}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td{font:13px/1.55 var(--mono)}
+td:first-child{font-weight:700}
+th:first-child{width:23%}
+td small{display:block;font:12px/1.35 system-ui;margin-top:3px}
+tr.bad{background:#fff1e8}
+.bad td:nth-child(2){color:var(--red);font-weight:bold}
+.bad td:last-child{color:var(--aqua);font-weight:bold}
+.legend{margin:11px 0 17px;font-size:12px}
+aside{border-left:3px solid #338574;padding:2px 0 2px 14px;font-size:14px}
+aside p{margin-top:2px}
+code{display:block;margin-top:18px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f5;padding:10px 13px;font:13px/1.5 var(--mono);border-radius:6px}
+footer{padding:23px 0 35px}
+@media(max-width:880px){.split{grid-template-columns:minmax(0,1fr);gap:15px}nav p{display:none}nav button{width:auto;background:#fff;border-color:var(--line);padding:9px;gap:7px}#cases{display:flex;gap:4px;flex-wrap:wrap}nav h3{margin:0 0 4px}.intro{margin-bottom:19px}article{padding:22px}}
+@media(max-width:560px){header,main,footer{width:93%}header{padding:15px 0}.logo{font-size:20px}.tag{font-size:11px}h1{margin-top:20px}h2{font-size:21px}.intro{font-size:15px}nav button{font-size:12px;padding:8px 7px}nav button span{display:none}article{padding:16px 12px}.flex{gap:7px}.kicker{font-size:10px}td,th{font-size:11px;padding:9px 4px}td small{font-size:10px}th:first-child{width:25%}#choices button{font-size:12px;padding:8px}#status{font-size:13px}#hint{font-size:14px}#toggles button{padding:6px 8px}.legend{font-size:11px}}
+</style>
+<header><div class="logo"><i aria-hidden="true"></i>Restore Lab</div><div class="tag">Offline · Synthetic data</div></header>
+<main>
+<h1>What disappears between updates?</h1>
+<p class="intro">Change the order of the same events. Compare what the user saw at each step with what the event history requires.</p>
+<div class="split">
+<nav aria-label="Cases"><h3>01 / Choose a case</h3><div id="cases"></div>
+<p><strong>Five small experiments</strong><br>Each case injects one defect. The guarded version applies a candidate fix to the same events.</p>
+<p>Every allowed order is included. The counts describe a finite model and carry no probability weights.</p></nav>
+<article>
+<div class="flex"><h2 id="name"></h2><span class="kicker" id="key"></span></div>
+<p id="hint"></p>
+<h3>02 / Choose an event order</h3>
+<div id="choices" role="group" aria-label="Event order"></div>
+<p id="summary"></p>
+<div class="trace flex"><div id="toggles" role="group" aria-label="Implementation"><button id="faulty">Fault injected</button><button id="guard">Guarded</button></div><span id="status" role="status"></span></div>
+<table aria-label="States after every event"><thead><tr><th>Event</th><th>On screen</th><th>Expected</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="legend">A@0 = view A, visit 0 · r2 = revision 2 · ∅ = empty · +ink* = unsaved edit</p>
+<aside><strong>What to check</strong><p id="note"></p></aside>
+<code id="cmd"></code>
+</article></div>
+<noscript>Enable local JavaScript to replay the cases, or run node src/demo.mjs from the project folder.</noscript>
+</main>
+<footer><span>Restore Lab · Knolo knowledge pack</span><span>Five synthetic cases · 12 orders · Apache 2.0</span></footer>
+<script>
+const data = [{"name":"Pending overlay","key":"DRAFT-GUARD","hint":"An acknowledgement can hide a transient lost edit.","events":{"edit":{"kind":"edit"},"refresh":{"kind":"read","rev":2,"value":"cedar","epoch":0,"scope":"A"},"ack":{"kind":"ack","rev":3,"value":"cedar+ink","epoch":0,"scope":"A"}},"edges":[["edit","ack"]],"faulty":"dropDraft","note":"Keep the unacknowledged edit separate from the server base. Remove it when the matching acknowledgement arrives. Compare every visible prefix because the final acknowledged value can hide an earlier flicker.","slug":"draft","paths":[{"order":["edit","refresh","ack"],"trace":[{"id":"edit","actual":"A@0 · r0 · ∅ +ink*","expected":"A@0 · r0 · ∅ +ink*","bad":false},{"id":"refresh","actual":"A@0 · r2 · cedar","expected":"A@0 · r2 · cedar +ink*","bad":true},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"guarded":[{"id":"edit","actual":"A@0 · r0 · ∅ +ink*","expected":"A@0 · r0 · ∅ +ink*","bad":false},{"id":"refresh","actual":"A@0 · r2 · cedar +ink*","expected":"A@0 · r2 · cedar +ink*","bad":false},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"witness":["edit","refresh"]},{"order":["edit","ack","refresh"],"trace":[{"id":"edit","actual":"A@0 · r0 · ∅ +ink*","expected":"A@0 · r0 · ∅ +ink*","bad":false},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false},{"id":"refresh","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"guarded":[{"id":"edit","actual":"A@0 · r0 · ∅ +ink*","expected":"A@0 · r0 · ∅ +ink*","bad":false},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false},{"id":"refresh","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"witness":null},{"order":["refresh","edit","ack"],"trace":[{"id":"refresh","actual":"A@0 · r2 · cedar","expected":"A@0 · r2 · cedar","bad":false},{"id":"edit","actual":"A@0 · r2 · cedar +ink*","expected":"A@0 · r2 · cedar +ink*","bad":false},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"guarded":[{"id":"refresh","actual":"A@0 · r2 · cedar","expected":"A@0 · r2 · cedar","bad":false},{"id":"edit","actual":"A@0 · r2 · cedar +ink*","expected":"A@0 · r2 · cedar +ink*","bad":false},{"id":"ack","actual":"A@0 · r3 · cedar+ink","expected":"A@0 · r3 · cedar+ink","bad":false}],"witness":null}],"witness":["edit","refresh"],"verdict":"UNKNOWN","failures":1,"guardedFailures":0},{"name":"Revision rollback","key":"REVISION-FLOOR","hint":"A late local snapshot can replace a fresher remote result.","events":{"cloud":{"kind":"read","rev":7,"value":"cedar","epoch":0,"scope":"A"},"cache":{"kind":"read","rev":2,"value":"pine","epoch":0,"scope":"A"}},"edges":[],"faulty":"arrival","note":"Record the revision with the payload in one commit. Compare revisions only within the same scope and generation. A newer arrival can carry an older revision.","slug":"rollback","paths":[{"order":["cloud","cache"],"trace":[{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false},{"id":"cache","actual":"A@0 · r2 · pine","expected":"A@0 · r7 · cedar","bad":true}],"guarded":[{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false},{"id":"cache","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"witness":["cloud","cache"]},{"order":["cache","cloud"],"trace":[{"id":"cache","actual":"A@0 · r2 · pine","expected":"A@0 · r2 · pine","bad":false},{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"guarded":[{"id":"cache","actual":"A@0 · r2 · pine","expected":"A@0 · r2 · pine","bad":false},{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"witness":null}],"witness":["cloud","cache"],"verdict":"UNKNOWN","failures":1,"guardedFailures":0},{"name":"Absent cache","key":"EMPTY-MISS","hint":"A cache miss can erase a result that is already visible.","events":{"cloud":{"kind":"read","rev":7,"value":"cedar","epoch":0,"scope":"A"},"miss":{"kind":"miss","epoch":0,"scope":"A"}},"edges":[],"faulty":"erase","note":"A missing local record carries no deletion authority. Distinguish a miss from a versioned empty snapshot. Record which source emitted the empty view.","slug":"absent","paths":[{"order":["cloud","miss"],"trace":[{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false},{"id":"miss","actual":"A@0 · r7 · ∅","expected":"A@0 · r7 · cedar","bad":true}],"guarded":[{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false},{"id":"miss","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"witness":["cloud","miss"]},{"order":["miss","cloud"],"trace":[{"id":"miss","actual":"A@0 · r0 · ∅","expected":"A@0 · r0 · ∅","bad":false},{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"guarded":[{"id":"miss","actual":"A@0 · r0 · ∅","expected":"A@0 · r0 · ∅","bad":false},{"id":"cloud","actual":"A@0 · r7 · cedar","expected":"A@0 · r7 · cedar","bad":false}],"witness":null}],"witness":["cloud","miss"],"verdict":"UNKNOWN","failures":1,"guardedFailures":0},{"name":"Revisit epoch","key":"ABA-FENCE","hint":"A previous visit to A still has a completion in flight.","events":{"away":{"kind":"switch","scope":"B"},"back":{"kind":"switch","scope":"A"},"old":{"kind":"read","rev":90,"value":"pine","epoch":0,"scope":"A"},"fresh":{"kind":"read","rev":1,"value":"fir","epoch":2,"scope":"A"}},"edges":[["away","back"],["back","fresh"]],"faulty":"nameOnly","note":"Issue a distinct generation token on each mount. A name-only check lets a previous visit to A overwrite a fresh view after A → B → A. Revisions can restart across generations. Capture the token before awaiting the read.","slug":"revisit","paths":[{"order":["away","back","old","fresh"],"trace":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"old","actual":"A@2 · r90 · pine","expected":"A@2 · r0 · ∅","bad":true},{"id":"fresh","actual":"A@2 · r90 · pine","expected":"A@2 · r1 · fir","bad":true}],"guarded":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"old","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"witness":["away","back","old"]},{"order":["away","back","fresh","old"],"trace":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false},{"id":"old","actual":"A@2 · r90 · pine","expected":"A@2 · r1 · fir","bad":true}],"guarded":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false},{"id":"old","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"witness":["away","back","fresh","old"]},{"order":["away","old","back","fresh"],"trace":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"old","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"guarded":[{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"old","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"witness":null},{"order":["old","away","back","fresh"],"trace":[{"id":"old","actual":"A@0 · r90 · pine","expected":"A@0 · r90 · pine","bad":false},{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"guarded":[{"id":"old","actual":"A@0 · r90 · pine","expected":"A@0 · r90 · pine","bad":false},{"id":"away","actual":"B@1 · r0 · ∅","expected":"B@1 · r0 · ∅","bad":false},{"id":"back","actual":"A@2 · r0 · ∅","expected":"A@2 · r0 · ∅","bad":false},{"id":"fresh","actual":"A@2 · r1 · fir","expected":"A@2 · r1 · fir","bad":false}],"witness":null}],"witness":["away","back","old"],"verdict":"UNKNOWN","failures":2,"guardedFailures":0},{"name":"Authoritative empty list","key":"EMPTY-SNAPSHOT","hint":"A valid newer snapshot intentionally removes all rows.","events":{"cache":{"kind":"read","rev":1,"value":"pine","epoch":0,"scope":"A"},"clear":{"kind":"read","rev":2,"value":"","epoch":0,"scope":"A"}},"edges":[["cache","clear"]],"faulty":"skipEmpty","note":"A successful empty list at a higher revision is a real observation. Dropping every empty value as a cache miss resurrects deleted rows. Test this alongside the absent cache case.","slug":"clear","paths":[{"order":["cache","clear"],"trace":[{"id":"cache","actual":"A@0 · r1 · pine","expected":"A@0 · r1 · pine","bad":false},{"id":"clear","actual":"A@0 · r1 · pine","expected":"A@0 · r2 · ∅","bad":true}],"guarded":[{"id":"cache","actual":"A@0 · r1 · pine","expected":"A@0 · r1 · pine","bad":false},{"id":"clear","actual":"A@0 · r2 · ∅","expected":"A@0 · r2 · ∅","bad":false}],"witness":["cache","clear"]}],"witness":["cache","clear"],"verdict":"FAIL","failures":1,"guardedFailures":0}];
+const el = id=>document.getElementById(id);
+let idx=0,path=0,guard=false;
+const pressed=(b,active)=>b.setAttribute('aria-pressed',String(active));
+function show(){
+    const c=data[idx], p=c.paths[path], trace=guard?p.guarded:p.trace;
+    [...el('choices').children].forEach((b,n)=>pressed(b,n===path));
+    pressed(el('faulty'),!guard);
+    pressed(el('guard'),guard);
+    const failed=trace.findIndex(s=>s.bad);
+    el('status').textContent=failed<0?'All steps match':'Mismatch at step '+(failed+1);
+    el('status').className=failed<0?'':'red';
+    const count=guard?c.guardedFailures:c.failures;
+    el('summary').textContent=count+' of '+c.paths.length+' possible orders '+(count===1?'has':'have')+' a mismatch in this model.';
+    el('rows').replaceChildren();
+    for(const s of trace){
+        const row=el('rows').insertRow();
+        if(s.bad)row.className='bad';
+        const cell=row.insertCell();
+        cell.textContent=s.id;
+        const e=c.events[s.id], info=document.createElement('small');
+        info.textContent=e.kind==='switch'?'view '+e.scope:e.kind==='edit'?'type ink':e.kind==='miss'?'no record':e.scope+'@'+e.epoch+' · r'+e.rev;
+        cell.append(info);
+        row.insertCell().textContent=s.actual;
+        row.insertCell().textContent=s.expected;
+    }
+    el('cmd').textContent=['node src/demo.mjs',c.slug,...p.order.slice(1).map((s,i)=>p.order[i]+':'+s)].join(' ');
+}
+function choose(i){
+    idx=i;path=0;guard=false;
+    const c=data[i];
+    [...el('cases').children].forEach((b,n)=>pressed(b,n===i));
+    for(const k of ['name','hint','note','key'])el(k).textContent=c[k];
+    el('choices').replaceChildren();
+    c.paths.forEach((p,n)=>{
+        const b=document.createElement('button');
+        b.textContent=p.order.join(' → ');
+        b.onclick=()=>{path=n;show()};
+        el('choices').append(b);
+    });
+    show();
+}
+data.forEach((c,i)=>{
+    const b=document.createElement('button'),num=document.createElement('span');
+    num.textContent=String(i+1).padStart(2,'0');
+    b.append(num,c.name);b.onclick=()=>choose(i);el('cases').append(b);
+});
+el('guard').onclick=()=>{guard=true;show()};
+el('faulty').onclick=()=>{guard=false;show()};
+choose(0);
+</script></html>

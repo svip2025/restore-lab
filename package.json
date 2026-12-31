@@ -1,0 +1,22 @@
+{
+  "name": "restore-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A finite scheduler and portable evidence pack for asynchronous UI restores.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "verify": "node src/render.mjs --check && node src/cards.mjs --check && node src/proof.mjs",
+    "demo": "node src/demo.mjs",
+    "build": "node src/render.mjs && node src/cards.mjs && node src/proof.mjs --build"
+  },
+  "devDependencies": {
+    "@knolo/box": "0.1.2",
+    "@knolo/cli": "6.2.11",
+    "@knolo/mcp": "0.2.4"
+  }
+}
