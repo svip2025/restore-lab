@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Restore Lab · Replay a UI race</title>
+<style>
+:root{--ink:#152d3c;--muted:#506676;--bg:#f5f6f1;--line:#dce2df;--aqua:#006554;--red:#a23221;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,main,footer{width:min(1120px,92%);margin:auto}
+header,footer,.flex,.group,.logo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid #cbd3d1}
+.logo{font-weight:760;letter-spacing:-.045em;font-size:23px}
+.logo i{display:block;border:2px solid var(--aqua);width:19px;height:19px;border-radius:4px;box-shadow:4px -4px var(--bg),6px -6px var(--aqua);margin:5px 6px 0 0}
+.tag,small,.legend,footer{font-size:13px;color:var(--muted)}
+.tag:before{content:'';display:inline-block;background:#078166;width:8px;height:8px;border-radius:50%;margin-right:7px}
+h1{font-size:clamp(30px,4vw,50px);line-height:1.12;letter-spacing:-.048em;margin:32px 0 10px}
+p{margin:0;color:var(--muted)}
+.intro{max-width:780px;margin-bottom:28px;font-size:17px}
+.split{display:grid;grid-template-columns:242px minmax(0,1fr);gap:30px;align-items:start}
+h2{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.035em}
+h3,.kicker,th{font:650 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);text-align:left}
+h3{margin:22px 0 10px}
+nav h3{margin:6px 0 12px}
+button{cursor:pointer;transition:background .12s;color:var(--ink);line-height:1.4;font-family:inherit;font-weight:600;font-size:14px;border-radius:8px;background:transparent;border:1px solid #d5dedb;padding:9px 12px}
+button:hover{background:#e6efe9;border-color:#9eaca7}
+button:focus-visible{outline:3px solid #b86c00;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+nav button{width:100%;text-align:left;border-color:transparent;display:flex;align-items:baseline;gap:11px;margin:2px 0;padding:14px 10px;line-height:1.35}
+nav button span{font:12px var(--mono);opacity:.73}
+nav p{font-size:13px;margin:19px 0 0;padding-top:14px;border-top:1px solid #cbd3d1}
+article{min-width:0;background:white;border:1px solid var(--line);border-radius:17px;padding:25px 28px;box-shadow:0 6px 20px #17382b05}
+.kicker{color:#376355;background:#e7f3ec;padding:5px 8px;letter-spacing:.05em;border-radius:5px}
+#hint{margin:6px 0 12px;font-size:15px}
+#choices{display:flex;gap:7px;flex-wrap:wrap}
+#choices button{font:13px/1.4 var(--mono);text-align:left}
+#summary{margin-top:11px;font-size:13px}
+#toggles{display:flex;gap:4px;background:var(--bg);border-radius:8px;padding:3px}
+#toggles button{padding:6px 12px;font-size:13px;border:0}
+#toggles button[aria-pressed=true]{background:var(--aqua)}
+#status{font-weight:700;color:var(--aqua);font-size:14px}
+#status.red{color:var(--red)}
+.trace{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+table{width:100%;border-collapse:collapse;margin-top:10px;table-layout:fixed}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td{font:13px/1.55 var(--mono)}
+td:first-child{font-weight:700}
+th:first-child{width:23%}
+td small{display:block;font:12px/1.35 system-ui;margin-top:3px}
+tr.bad{background:#fff1e8}
+.bad td:nth-child(2){color:var(--red);font-weight:bold}
+.bad td:last-child{color:var(--aqua);font-weight:bold}
+.legend{margin:11px 0 17px;font-size:12px}
+aside{border-left:3px solid #338574;padding:2px 0 2px 14px;font-size:14px}
+aside p{margin-top:2px}
+code{display:block;margin-top:18px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f5;padding:10px 13px;font:13px/1.5 var(--mono);border-radius:6px}
+footer{padding:23px 0 35px}
+@media(max-width:880px){.split{grid-template-columns:minmax(0,1fr);gap:15px}nav p{display:none}nav button{width:auto;background:#fff;border-color:var(--line);padding:9px;gap:7px}#cases{display:flex;gap:4px;flex-wrap:wrap}nav h3{margin:0 0 4px}.intro{margin-bottom:19px}article{padding:22px}}
+@media(max-width:560px){header,main,footer{width:93%}header{padding:15px 0}.logo{font-size:20px}.tag{font-size:11px}h1{margin-top:20px}h2{font-size:21px}.intro{font-size:15px}nav button{font-size:12px;padding:8px 7px}nav button span{display:none}article{padding:16px 12px}.flex{gap:7px}.kicker{font-size:10px}td,th{font-size:11px;padding:9px 4px}td small{font-size:10px}th:first-child{width:25%}#choices button{font-size:12px;padding:8px}#status{font-size:13px}#hint{font-size:14px}#toggles button{padding:6px 8px}.legend{font-size:11px}}
+</style>
+<header><div class="logo"><i aria-hidden="true"></i>Restore Lab</div><div class="tag">Offline · Synthetic data</div></header>
+<main>
+<h1>What disappears between updates?</h1>
+<p class="intro">Change the order of the same events. Compare what the user saw at each step with what the event history requires.</p>
+<div class="split">
+<nav aria-label="Cases"><h3>01 / Choose a case</h3><div id="cases"></div>
+<p><strong>Five small experiments</strong><br>Each case injects one defect. The guarded version applies a candidate fix to the same events.</p>
+<p>Every allowed order is included. The counts describe a finite model and carry no probability weights.</p></nav>
+<article>
+<div class="flex"><h2 id="name"></h2><span class="kicker" id="key"></span></div>
+<p id="hint"></p>
+<h3>02 / Choose an event order</h3>
+<div id="choices" role="group" aria-label="Event order"></div>
+<p id="summary"></p>
+<div class="trace flex"><div id="toggles" role="group" aria-label="Implementation"><button id="faulty">Fault injected</button><button id="guard">Guarded</button></div><span id="status" role="status"></span></div>
+<table aria-label="States after every event"><thead><tr><th>Event</th><th>On screen</th><th>Expected</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="legend">A@0 = view A, visit 0 · r2 = revision 2 · ∅ = empty · +ink* = unsaved edit</p>
+<aside><strong>What to check</strong><p id="note"></p></aside>
+<code id="cmd"></code>
+</article></div>
+<noscript>Enable local JavaScript to replay the cases, or run node src/demo.mjs from the project folder.</noscript>
+</main>
+<footer><span>Restore Lab · Knolo knowledge pack</span><span>Five synthetic cases · 12 orders · Apache 2.0</span></footer>
+<script>
+const data = /*MODEL*/null;
+const el = id=>document.getElementById(id);
+let idx=0,path=0,guard=false;
+const pressed=(b,active)=>b.setAttribute('aria-pressed',String(active));
+function show(){
+    const c=data[idx], p=c.paths[path], trace=guard?p.guarded:p.trace;
+    [...el('choices').children].forEach((b,n)=>pressed(b,n===path));
+    pressed(el('faulty'),!guard);
+    pressed(el('guard'),guard);
+    const failed=trace.findIndex(s=>s.bad);
+    el('status').textContent=failed<0?'All steps match':'Mismatch at step '+(failed+1);
+    el('status').className=failed<0?'':'red';
+    const count=guard?c.guardedFailures:c.failures;
+    el('summary').textContent=count+' of '+c.paths.length+' possible orders '+(count===1?'has':'have')+' a mismatch in this model.';
+    el('rows').replaceChildren();
+    for(const s of trace){
+        const row=el('rows').insertRow();
+        if(s.bad)row.className='bad';
+        const cell=row.insertCell();
+        cell.textContent=s.id;
+        const e=c.events[s.id], info=document.createElement('small');
+        info.textContent=e.kind==='switch'?'view '+e.scope:e.kind==='edit'?'type ink':e.kind==='miss'?'no record':e.scope+'@'+e.epoch+' · r'+e.rev;
+        cell.append(info);
+        row.insertCell().textContent=s.actual;
+        row.insertCell().textContent=s.expected;
+    }
+    el('cmd').textContent=['node src/demo.mjs',c.slug,...p.order.slice(1).map((s,i)=>p.order[i]+':'+s)].join(' ');
+}
+function choose(i){
+    idx=i;path=0;guard=false;
+    const c=data[i];
+    [...el('cases').children].forEach((b,n)=>pressed(b,n===i));
+    for(const k of ['name','hint','note','key'])el(k).textContent=c[k];
+    el('choices').replaceChildren();
+    c.paths.forEach((p,n)=>{
+        const b=document.createElement('button');
+        b.textContent=p.order.join(' → ');
+        b.onclick=()=>{path=n;show()};
+        el('choices').append(b);
+    });
+    show();
+}
+data.forEach((c,i)=>{
+    const b=document.createElement('button'),num=document.createElement('span');
+    num.textContent=String(i+1).padStart(2,'0');
+    b.append(num,c.name);b.onclick=()=>choose(i);el('cases').append(b);
+});
+el('guard').onclick=()=>{guard=true;show()};
+el('faulty').onclick=()=>{guard=false;show()};
+choose(0);
+</script></html>
